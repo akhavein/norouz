@@ -46,7 +46,7 @@
 - Confirm titles/descriptions render correctly on `/`, `/en/`, `/fa/`, hub pages, and year pages
 - Confirm `hreflang` alternates are present and correct
 - Confirm canonical URLs match each page’s intended URL
-- Confirm FAQ and Event JSON-LD are present in rendered HTML, including static fallback pages
+- Confirm FAQ and timing Dataset JSON-LD are present on generated year pages. The astronomical countdown is not an organized online Event: do not add organizer, ticket Offer, or VirtualLocation claims. The client-only fallback uses WebPage metadata.
 - Re-check social previews for the homepage, one hub page, and at least one year page
 
 ## Follow-up ideas

@@ -120,7 +120,7 @@ async function main() {
   assertIncludes(enYear, 'Exact time for Nowruz 2028', 'English year exact-time section');
   assertIncludes(enYear, 'rel="prev" href="https://norouz.akhave.in/en/2027/"', 'English prev link');
   assertIncludes(enYear, 'rel="next" href="https://norouz.akhave.in/en/2029/"', 'English next link');
-  assertIncludes(enYear, '"image":"https://norouz.akhave.in/og/en-2028.png"', 'English year structured-data image');
+  assertIncludes(enYear, 'content="https://norouz.akhave.in/og/en-2028.png"', 'English year OG image');
   if (enYear.includes('&quot;@context&quot;')) {
     throw new Error('Found HTML-escaped JSON-LD structured data in English year page');
   }
@@ -176,6 +176,70 @@ async function main() {
   assertIncludes(sitemap, 'https://norouz.akhave.in/en/years/', 'sitemap english years hub');
   assertIncludes(sitemap, 'https://norouz.akhave.in/fa/years/', 'sitemap farsi years hub');
   checks.push('sitemap hub entries + alternates');
+
+  const sitemapEntries = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)];
+  assertEqual(sitemapEntries.length, 21, 'all home, hub, and year sitemap entries');
+  const urls = new Set();
+  for (const [, entry] of sitemapEntries) {
+    const url = entry.match(/<loc>(.*?)<\/loc>/)[1];
+    if (urls.has(url)) throw new Error(`Duplicate sitemap URL: ${url}`);
+    urls.add(url);
+    const pathname = new URL(url).pathname;
+    const html = await read(`${pathname.slice(1)}index.html`);
+    assertEqual([...html.matchAll(/rel="canonical"/g)].length, 1, `${pathname} canonical count`);
+    assertIncludes(html, `rel="canonical" href="${url}"`, `${pathname} self canonical`);
+    const suffix = pathname.replace(/^\/(en|fa)\//, '/');
+    for (const [lang, prefix] of [['x-default', ''], ['en', '/en'], ['fa', '/fa']]) {
+      const alternate = `hreflang="${lang}" href="https://norouz.akhave.in${prefix}${suffix}"`;
+      assertIncludes(html, alternate, `${pathname} HTML alternate`);
+      assertIncludes(entry, alternate, `${pathname} sitemap alternate`);
+    }
+    const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+    assertEqual(scripts.length, 1, `${pathname} JSON-LD count`);
+    const data = JSON.parse(scripts[0][1]);
+    assertEqual(data['@context'], 'https://schema.org', `${pathname} schema context`);
+    function checkClaims(value) {
+      if (!value || typeof value !== 'object') return;
+      const types = [].concat(value['@type'] || []);
+      for (const type of ['Event', 'Person', 'Offer', 'VirtualLocation']) {
+        if (types.includes(type)) throw new Error(`${pathname}: unsupported ${type}`);
+      }
+      for (const key of ['organizer', 'offers', 'eventStatus', 'eventAttendanceMode']) {
+        if (key in value) throw new Error(`${pathname}: unsupported ${key}`);
+      }
+      Object.values(value).forEach(checkClaims);
+    }
+    checkClaims(data);
+    if (/\/20\d{2}\/$/.test(pathname)) {
+      const graph = data['@graph'];
+      for (const type of ['WebPage', 'WebSite', 'FAQPage', 'BreadcrumbList', 'Dataset']) {
+        assertEqual(graph.filter((node) => node['@type'] === type).length, 1, `${pathname} ${type}`);
+      }
+      const dataset = graph.find((node) => node['@type'] === 'Dataset');
+      assertEqual(dataset.url, url, `${pathname} timing URL`);
+      assertEqual(dataset.variableMeasured.length, 2, `${pathname} timing values`);
+      const visibleHtml = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+      const timeElements = [...visibleHtml.matchAll(/<time\s+datetime="([^"]+)">([^<]+)<\/time>/gi)];
+      assertEqual(timeElements.length, 2, `${pathname} visible time elements`);
+      assertEqual(timeElements[0][1], timeElements[1][1], `${pathname} shared equinox instant`);
+      if (!Number.isFinite(Date.parse(timeElements[0][1]))) {
+        throw new Error(`${pathname}: invalid equinox datetime`);
+      }
+      for (const [index, name] of ['UTC time', 'Tehran time'].entries()) {
+        const measurement = dataset.variableMeasured[index];
+        assertEqual(measurement['@type'], 'PropertyValue', `${pathname} timing type`);
+        assertEqual(measurement.name, name, `${pathname} timing name`);
+        if (typeof measurement.value !== 'string' || !measurement.value.trim()) {
+          throw new Error(`${pathname}: empty or non-string ${name}`);
+        }
+        const escapedValue = measurement.value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        assertEqual(timeElements[index][2], escapedValue, `${pathname} visible ${name}`);
+      }
+    }
+  }
+  checks.push('21 pages: valid JSON-LD, no event/organizer/offer claims, canonical + reciprocal hreflang; 15 year timing datasets');
+
 
   for (const asset of ['og/en-home.png', 'og/fa-home.png', 'og/en-years.png', 'og/fa-years.png', 'og/en-2028.png', 'og/fa-2028.png']) {
     if (!(await exists(asset))) {

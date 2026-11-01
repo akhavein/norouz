@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { getCelebrationEndMs } from '../data/equinox-times';
 import { getShamsiYear } from '../utils/persianYear';
 import { toPersianNumerals } from '../utils/persian';
 import { buildAbsoluteSiteUrl, getSiteRouteInfo, resolveSeoLocale } from '../utils/siteRoutes';
@@ -10,9 +9,7 @@ interface JsonLdProps {
   year: number | null;
 }
 
-const CELEBRATION_DAYS = 13;
-
-export function JsonLd({ phase, target, year }: JsonLdProps) {
+export function JsonLd({ target, year }: JsonLdProps) {
   useEffect(() => {
     const route = getSiteRouteInfo();
     if (route.pageKind !== 'year' || !target || !year) return;
@@ -24,11 +21,6 @@ export function JsonLd({ phase, target, year }: JsonLdProps) {
     const seoLocale = resolveSeoLocale(route.locale);
 
     const shamsiYear = getShamsiYear(year);
-    const celebrationEnd = new Date(getCelebrationEndMs(target.getTime(), CELEBRATION_DAYS)).toISOString();
-    const eventStatus = phase === 'celebrating'
-      ? 'https://schema.org/EventInProgress'
-      : 'https://schema.org/EventScheduled';
-
     const questions = seoLocale === 'fa'
       ? [
           {
@@ -91,13 +83,10 @@ export function JsonLd({ phase, target, year }: JsonLdProps) {
             : 'A live countdown to the exact moment of Nowruz, with precise Tahvil time, Tehran time, UTC, and core Nowruz traditions.',
         },
         {
-          '@type': 'Event',
+          '@type': 'WebPage',
+          url: canonicalUrl,
           name: `Nowruz ${year} — Persian New Year`,
           alternateName: [`Norouz ${year}`, `نوروز ${toPersianNumerals(shamsiYear)}`],
-          startDate: target.toISOString(),
-          endDate: celebrationEnd,
-          eventStatus,
-          eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
           inLanguage: seoLocale,
           image: seoLocale === 'fa'
             ? `https://norouz.akhave.in/og/fa-${year}.png`
@@ -105,10 +94,6 @@ export function JsonLd({ phase, target, year }: JsonLdProps) {
           description: seoLocale === 'fa'
             ? `لحظهٔ دقیق اعتدال بهاری و آغاز سال نوی ایرانی (نوروز ${toPersianNumerals(shamsiYear)}).`
             : `The exact astronomical moment of the vernal equinox, marking the beginning of the Persian New Year, Nowruz ${year}.`,
-          location: {
-            '@type': 'VirtualLocation',
-            url: canonicalUrl,
-          },
         },
         {
           '@type': 'FAQPage',
@@ -126,7 +111,7 @@ export function JsonLd({ phase, target, year }: JsonLdProps) {
     return () => {
       document.head.removeChild(script);
     };
-  }, [phase, target, year]);
+  }, [target, year]);
 
   return null;
 }

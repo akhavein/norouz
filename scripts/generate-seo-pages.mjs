@@ -655,35 +655,7 @@ function getStructuredData({ canonical, locale, year, fa }) {
   }
 
   if (year && equinoxIsoByYear[year]) {
-    graph.push({
-      '@type': 'Event',
-      name: `Nowruz ${year} — Persian New Year`,
-      alternateName: [`Norouz ${year}`, `نوروز ${getShamsiYear(year)}`],
-      startDate: equinoxIsoByYear[year],
-      eventStatus: 'https://schema.org/EventScheduled',
-      eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
-      inLanguage: fa ? 'fa' : 'en',
-      image: getOgImageUrl(fa, year, 'year'),
-      description: fa
-        ? `لحظهٔ دقیق اعتدال بهاری و آغاز سال نوی ایرانی برای نوروز ${year}.`
-        : `The exact astronomical moment of the vernal equinox, marking the beginning of the Persian New Year, Nowruz ${year}.`,
-      location: {
-        '@type': 'VirtualLocation',
-        url: canonical,
-      },
-      organizer: {
-        '@type': 'Person',
-        name: 'Mehrzad Akhavein',
-      },
-      offers: {
-        '@type': 'Offer',
-        price: '0',
-        priceCurrency: 'USD',
-        availability: 'https://schema.org/InStock',
-        url: canonical,
-      },
-    });
-
+    // This page documents an astronomical instant, not an organized online event.
     if (timeInfo) {
       graph.push({
         '@type': 'Dataset',
